@@ -58,9 +58,114 @@ node-sass などのネイティブモジュールや、インストール時に�
 **自動で無条件クローズする必要はありません。**通信異常ダイアログを最優先にする場合は、既存モーダルを閉じるか、新規モーダルのオープンを禁止する設計にします。
 
 現在の実装では、別モーダルが残ったまま通信異常ダイアログを重ねて表示できるため、モーダルが二重に表示されます。入力内容があるダイアログは、確認なしでの強制クローズを避けておくのが安全です。モーダルを常に1枚だけにするなら、ダイアログを一元管理し、通信異常時に MatDialog.closeAll() するか、臨時ダイアログのみを閉じる運用が適切です。
+-------------------------------------------
+Windowsホスト上でCachyOS（Waylandコンポジタである niri ）を全画面かつWindowsキー（Superキー）のショートカットを含めて快適に動かすには、VMware Workstation Pro（現在は個人利用無料） または VirtualBox を使い、特定の入力設定を有効にする方法が最適です。
+私は VMware Workstation Pro を使う方法 を一番おすすめします。3Dアクセラレーションの性能が高く、Wayland環境（niri）の描画が圧倒的に滑らかで、全画面表示時のキーボードフック（Winキーのゲスト側への引き渡し）も非常に安定しているためです。
 
+1. おすすめの方法：VMware Workstation Pro を使う手順
+
+
+ステップ1：仮想マシンの3Dアクセラレーションを有効にする
+
+niri は Wayland ベースのタイル型ウィンドウマネージャなので、GPU支援がないと動作が重くなります。
+1. 仮想マシンをシャットダウンした状態で 「仮想マシン設定の編集」 を開きます。
+2. 「ディスプレイ」 を選択し、「3D グラフィックスのアクセラレーション」 にチェックを入れます。
+3. グラフィックスメモリを 2GB以上 に設定します。
+
+ステップ2：全画面表示とWinキー（Superキー）の有効化
+
+通常、Windows上で Win + 何か を押すとホスト側のWindowsが反応してしまいますが、以下の設定でゲスト（CachyOS）側にキーを渡せます。
+1. VMwareのメニューバーから 「編集」＞「環境設定」＞「入力」 を開きます。
+2. 「キーボードとマウスを自動的にグラブする」 にチェックを入れます。
+3. 仮想マシンを起動し、上部のツールバーから 「フルスクリーン モードにする」 をクリックします。
+4. フルスクリーン状態で画面内を一度クリックすると、キーボード入力が完全にCachyOS側にロックされ、Win + Enter や Win + Q などの niri のデフォルトショートカットがすべてそのまま機能 します。
+ホスト（Windows）に戻りたいとき
+Ctrl + Alt を同時に押すとマウスとキーボードのロックが解除され、Windows側の操作に戻れます。
+
+2. VirtualBox を使う場合の設定
+
+すでに VirtualBox を使用している場合は、以下の設定を行ってください。
+1. ディスプレイ設定： 仮想マシンの「設定」＞「ディスプレイ」で、ビデオメモリを最大（128MB〜256MB）にし、グラフィックコントローラを 「VMSVGA」 に設定して 「3Dアクセラレーションを有効化」 にチェックを入れます。
+2. キーボードの自動キャプチャ： 仮想マシン起動後、上部メニューの 「入力」＞「キーボード」＞「キーボードの自動キャプチャ」 にチェックが入っていることを確認します。
+3. フルスクリーン化： 右Ctrl + F（ホストキー + F）で全画面にすると、Winキーを含むほとんどのシステムキーがCachyOS側に送られます。
+
+3. CachyOS（niri）側でやっておくと良い調整
+
+仮想環境で niri を動かす際、画面解像度やキーバインドでつまずきやすいポイントがあります。
+• 解像度が合わない場合：
+ゲストOS（CachyOS）側に仮想マシン用のツールが入っているか確認してください（VMwareなら open-vm-tools、VirtualBoxなら virtualbox-guest-utils）。これらが入っていれば、全画面にした瞬間にモニターの解像度に自動でフィットします。
+• niri の設定ファイル（~/.config/niri/config.kdl）：
+万が一、特定の Win + キー だけがWindowsホストに奪われてしまう場合（Win + L の画面ロックなど）は、niri 側のモディファイアキーを Alt に変更するのも有効な回避策です（Mod の定義を Super から Alt に書き換えます）。
+-------------------------------------------
+結論として、WSLg 上で Niri を入れ子のウィンドウとして起動し、全画面で使うのが WSL 内で一番近い構成です。ただし WSLg は Linux のデスクトップ環境全体を提供する仕組みではなく、Windows 上に Linux の GUI アプリを表示する仕組みです。Niri のウィンドウモードも開発・試用向けで、ホットキーなどに制約があります。普段使いのデスクトップを完全に再現したい場合は、WSL より仮想マシンやデュアルブートが向いています。 (Microsoft: WSLg, Niri: Getting Started)
+
+構成するなら、CachyOS を WSL2 のディストリビューションとして用意し、WSL の /etc/wsl.conf で systemd=true を有効にします。CachyOS 内に Niri と Noctalia を入れ、WSLg の Wayland 環境から Niri を起動します。Niri の通常の TTY 向け niri-session ではなく、まず niri をウィンドウモードで起動し、Niri の spawn-at-startup でインストール済み Noctalia の実行コマンドを起動する形です。Noctalia は Arch 系ディストリビューション向けの導入方法を案内しています。 (Microsoft: WSL 設定, Noctalia: Installation)
+
+Win キーを Niri に渡す設定は、Niri の設定に次を追加します。
+
+input {
+    mod-key-nested "Super"
+}
+
+ただし Windows が Win キーや Win+キーのショートカットを先に処理する場合、Niri には届きません。Niri の入れ子モードの既定 Mod は Alt なので、Win キーを確実に使えるかは実機で確認が必要です。うまく届かなければ、Niri 側は Alt のまま使うのが手軽な回避策です。 (Niri: Input)
+
+なお、WSL自体はWSL2が前提です。「WSL 3.0」が WSLg の Azure Linux 3.0 を指しているなら、それは WSL のバージョンではありません。Noctalia のロック画面も Windows 全体をロックするものではないため、セキュリティ上の画面ロックとしては扱わないでください。
+winキーのショートっカットをwindowsが先に処理しないように、windows側でキー変更は出来るか？
+Thought for 4s
+
+Fetch learn.microsoft.com/en-us/troubleshoot/windows-client/shell-experience/disable-windows-… · failed
+
+Thought for 5s
+Thought for 3s
+
+できますが、Windows のショートカットを無効化することと、その Win キーを WSLg／Niri に転送することは別です。無効化しても Niri に届く保証はありません。
+
+試すなら、Windows の **「Windows キーのホットキーを無効にする」**ポリシーを有効にします（gpedit.msc → ユーザーの構成 → 管理用テンプレート → Windows コンポーネント → エクスプローラー）。Home 版では、管理者でない通常の PowerShellから次を設定できます。
+
+reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\Policies\Explorer" /v NoWinKeys /t REG_DWORD /d 1 /f
+
+サインアウトして反映後、Niri の mod-key-nested "Super" が効くか確認してください。この設定は主に Explorer の Win キーショートカットを止めるもので、Win 単独でスタートメニューが開く挙動や、一部の予約ショートカットまでは止めないことがあります。
+
+安定性優先なら PowerToys の Keyboard Manager などで Win キーを Alt に変更し、Niri の入れ子モード既定の Alt を使う方法が現実的です。キー自体を無効化するだけだと、Niri に渡すキーもなくなります。
+wslではなく、virtualboxならcachyos, niri をフルスクリーンで、winキーも使えるように出来るか？
+Thought for 2s
+
+Fetched 4 pages · 2 failed
+
+Thought for 4s
+Thought for 2s
+
+はい。WSLg より VirtualBox のほうが、CachyOS＋Niri＋Noctalia を「ひとつの Linux デスクトップ」として使う構成に向いています。 VM を全画面表示し、ゲストにキーボードをキャプチャさせれば、Niri は通常のセッションとして動き、Win キーも Super として使えます。
+
+VirtualBox の既定 Host キーは 右 Ctrl です。VM のキーボードを解放する操作に使われるので、Niri の Mod にしたい Win キーとは別のキーにしておきます。VM ウィンドウにフォーカスがある間はゲストにキー入力が送られますが、Win+L など Windows 側の予約ショートカットはホストに処理される場合があります。必要なら Windows 側のショートカットを無効化するか、Niri のバインドを避けてください。
+
+実用上の注意はグラフィックスです。VM の設定で 3D アクセラレーションを有効にし、CachyOS 側にも VirtualBox Guest Additions を入れる構成から試せますが、Wayland コンポジタの描画や性能には制約が出る可能性があります。CachyOS 自身も VM へのインストールは推奨していません。まずスナップショットを取って試すのが安全です。 (CachyOS の準備ガイド, Niri の VM 向け注意)
+
+つまり、Win キーを含む Niri の操作は実現可能ですが、Windows の予約キーと VM の 3D 描画が主な制約です。
+-------------------------------------------
+
+Win + L は Windows ホスト側が最優先で横取りするため、通常は仮想マシン（VM）上の Linux に渡りません。完全に Linux へ渡すには、Windows 側のロック動作を無効化するか、低レベルでキー入力を横取りできる方法を使う必要があります。
+
+1. Windows ホスト側のロックを無効化する
+
+Windows が Win + L で画面ロックしないようにすると、仮想マシン側にキーが渡りやすくなります。
+• レジストリ変更（DisableLockWorkstation）
+	1. regedit を開き、HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Policies\System に移動する。
+	2. 新規 DWORD（32ビット）値 DisableLockWorkstation を作成し、値を 1 に設定する。
+	3. 再起動または再サインインする。
+• 注意点: ホスト側の画面ロックが無効になるため、セキュリティポリシーや運用上の注意が必要です。
+
+3. 回避策・代替手段（根本的に衝突を避ける場合）
+
+仮想化ソフト（Hyper-V や VirtualBox、RDP 接続など）の仕様上、Win + L はカーネル／入力ドライバ層でホストに処理されるケースが多くあります。
+• Linux 側のキーバインドを変更する: ウィンドウマネージャ（i3、sway、GNOME 等）側で Win + L 以外のショートカット（例：Alt + L や別の組み合わせ）を割り当てる。
+• 代替キーを使う: AutoHotkey などでホスト側の Win + L を別キーに逃がす。
 
 -------------------------------------------
+
+
+
+
 Windows上のVirtualBoxにRed Hat Enterprise Linux（RHEL）のISOイメージから仮想環境を構築する手順は以下の通りです。
 
 1. 事前準備
