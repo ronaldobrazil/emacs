@@ -16,6 +16,44 @@ tortoise git
 winmerge
 
 
+node.js 及び angular の少し古いバージョンの開発・実行環境を、オフラインで構築する方法
+Copilot Fusion selected GPT-6 Luna because it was the best choice out of the models available in your plan.
+
+Thought for 4s
+
+オフライン環境では、Node.js本体・npm依存パッケージ・Angular CLI・OS依存のビルドツールを、接続可能な準備用PCで揃えて持ち込むのが基本です。バージョンを固定し、準備用PCと実行環境のOS・CPUアーキテクチャも合わせます。
+
+1. バージョンを固定する
+
+既存プロジェクトなら package.json と package-lock.json を基準にし、Node.jsはそのAngularの世代が対応するバージョンを選びます。Node.jsとAngularの対応関係は世代ごとに異なるため、古いAngularに最新Node.jsを組み合わせないでください。package-lock.json がない場合は、オンライン環境で依存解決して作成・保管します。
+
+2. Node.jsを持ち込む
+
+公式配布物から対象OS・CPU向けのNode.jsアーカイブをダウンロードし、オフライン環境へコピーして展開します。アーカイブと一緒にバージョン・チェックサムも保存しておくと、再構築時に確認できます。
+
+3. npm依存パッケージを準備する
+
+オンラインの準備用PCで、プロジェクトのロックファイルを使ってキャッシュを作ります。
+
+npm ci --cache ./npm-cache
+
+プロジェクト一式、package-lock.json、npm-cache をオフライン環境へコピーし、そこで次を実行します。
+
+npm ci --offline --cache ./npm-cache
+
+Angular CLIはプロジェクトの依存関係に含め、プロジェクト内のものを使います。
+
+npx ng version
+npx ng serve
+
+グローバルインストールに頼らないほうが、CLIのバージョン違いを避けやすくなります。
+
+4. ネイティブ依存に注意する
+
+node-sass などのネイティブモジュールや、インストール時にコンパイルを行うパッケージは、Node.js・OS・CPU・コンパイラの組み合わせに依存します。準備用PCと同じ環境で依存を用意するか、必要なコンパイラ類も持ち込んでください。環境差が大きい場合は、必要なOSイメージを含むVMを用意する方法が確実です。Dockerを使う場合はイメージを docker save で保存して移送できますが、ホストOSのカーネルまでは含まれません。
+
+また、アプリが外部API、Webフォント、CDNなどを参照している場合、Node.jsと依存パッケージを揃えても画面の一部は動きません。必要なリソースもローカル化する必要があります。最終的にはオフライン状態で npm ci --offline とビルド・起動を試し、手順と各バージョンを記録しておくのがよいです。
+
 
 **自動で無条件クローズする必要はありません。**通信異常ダイアログを最優先にする場合は、既存モーダルを閉じるか、新規モーダルのオープンを禁止する設計にします。
 
